@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>GM Attelier - Sua Nova Experiência em Moda</title>
+ 
+ <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+ <link rel="stylesheet" href="style.css"> 
+ 
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+</head>
+<body>
+ <header class="main-header">
+ <div class="logo-container">
+ <img src="IMG/Untitled Project (9).png" alt="Logo GM Attelier" class="logo">
+  </div>
+ <nav class="main-nav">
+ <ul>
+ <li><a href="#home" style="color:#333">Início</a></li>
+ <li><a href="camisa.html" style="color:#333">Loja</a></li>
+ <li><a href="novidades.html" style="color:#333">Novidades</a></li>
+ </ul>
+ </nav>
+ <div class="header-icons">
+  <a href="#" class="icon" aria-label="Carrinho" id="cart-icon">
+     <i class="fas fa-shopping-bag"></i>
+  <span id="cart-count">0</span>
+  </a> 
+   <a href="#" class="icon" aria-label="Usuário"><i class="fas fa-user-circle"></i></a>
+    <a href="#" class="icon" aria-label="Busca"><i class="fas fa-search"></i></a>
+ </div>
+</header>
+
+ <main>
+ <section id="home" class="hero-section">
+ <div class="hero-content">
+  <h1>GM e a sua melhor versão.</h1>
+   <p>Descubra a curadoria de peças que elevam seu estilo.</p>
+ <a href="camisa.html" class="btn-primary">Compre a Nova Coleção</a>
+ </div>
+</section>
+ </main>
+ 
+<div id="cart-container" class="cart-sidebar">
+  <div class="cart-header">
+ <h3>🛒 Seu Carrinho</h3>
+ <button id="close-cart-btn">X</button>
+ </div>
+
+ <div id="cart-items" class="cart-items">
+ </div>
+
+ <div id="cart-payment-area" class="cart-payment-area">
+   <h4>Método de pagamento</h4>
+   <label><input type="radio" name="payment-method" value="pix" checked> PIX</label>
+   <label><input type="radio" name="payment-method" value="card"> Cartão</label>
+   <label><input type="radio" name="payment-method" value="cash"> Dinheiro</label>
+
+   <h4>Retirada / Entrega</h4>
+   <label><input type="radio" name="fulfillment-type" value="retirada" checked> Retirada</label>
+   <label><input type="radio" name="fulfillment-type" value="entrega"> Entrega</label>
+
+   <div id="delivery-address-wrapper" style="display:none; margin-top:8px;">
+      <label for="delivery-address">Endereço de entrega:</label>
+      <input id="delivery-address" type="text" placeholder="Rua, número, complemento" style="width:100%; padding:6px; margin-top:4px;">
+   </div>
+ </div>
+
+ <div class="cart-footer">
+<div class="cart-total">
+<p>Total:</p>
+<p id="cart-total-value">R$ 0,00</p>
+ </div>
+ <button id="checkout-btn" class="btn-checkout">Finalizar Compra</button>
+ <button id="whatsapp-btn" class="btn-checkout btn-whatsapp" style="margin-top:8px;">Comprar via WhatsApp</button>
+</div>
+ </div>
+
+ <footer class="main-footer">
+ <p>&copy; 2024 GM Attelier. Todos os direitos reservados.</p>
+ <div class="social-links">
+ <a href="https://www.instagram.com/gm_attelier?igsh=MWt3c2tyNGV3czRpYw==" target="_blank">Instagram</a>
+ </div>
+ <div style="margin-top:8px">
+  <a href="admin.html" style="font-size:14px;color:#424141;border:1px solid #ddd;padding:6px 8px;border-radius:6px;text-decoration:none;">Área do Gestor</a>
+ </div>
+ </footer>
+ <script src="javascript.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Novidades — GM Attelier</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* small overrides to ensure good spacing for news grid */
+    .news-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:18px}
+    .news-card{background:#fff;border-radius:8px;overflow:hidden;border:1px solid #eee}
+    .news-card img{width:100%;height:220px;object-fit:cover;display:block}
+    .news-card .news-body{padding:10px;background:#fff;color:#111}
+    .news-card h3{margin:0 0 6px;font-size:16px}
+    .news-card p{margin:6px 0;color:#555}
+    .muted{color:#666;font-size:13px}
+  </style>
+</head>
+<body>
+
+  <!-- reuse same header as store for consistent look -->
+  <header class="main-header">
+    <div class="logo-container">
+      <img src="IMG/Untitled Project (9).png" alt="Logo GM Attelier" class="logo">
+    </div>
+    <nav class="main-nav">
+      <ul>
+        <li><a href="index.html#home">Início</a></li>
+        <li><a href="Encomenda.html">Encomenda</a></li>
+        <li><a href="novidades.html">Novidades</a></li>
+      </ul>
+    </nav>
+    <div class="header-icons">
+      <a href="#" class="icon" aria-label="Carrinho" id="cart-icon"><i class="fas fa-shopping-bag"></i><span id="cart-count">0</span></a>
+      <a href="#" class="icon"><i class="fas fa-user-circle"></i></a>
+      <a href="#" class="icon"><i class="fas fa-search"></i></a>
+    </div>
+  </header>
+
+  <main class="store-container" style="padding:18px">
+    <section class="store-product-category">
+      <h2>Novidades</h2>
+      <p class="muted">Acompanhe lançamentos e promoções — novidades publicadas pelo gestor.</p>
+      <div class="news-grid" id="news-grid"></div>
+    </section>
+  </main>
+
+  <footer class="main-footer">
+    <p>&copy; 2024 GM Attelier. Todos os direitos reservados.</p>
+  </footer>
+
+  <script>
+  (function(){
+    const KEY = 'gm_news_v1';
+    function read(){ try{ return JSON.parse(localStorage.getItem(KEY) || '[]') }catch(e){return []} }
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+    function render(){
+      const wrap = document.getElementById('news-grid'); const items = read().slice().reverse(); wrap.innerHTML = '';
+      if(!items.length){ wrap.innerHTML = '<div class="muted">Nenhuma novidade disponível no momento.</div>'; return; }
+      items.forEach(n=>{
+        const el = document.createElement('div'); el.className = 'news-card';
+        el.innerHTML = `
+          ${n.image?`<img src="${n.image}" alt="${escapeHtml(n.title)}">`:''}
+          <div class="news-body">
+            <h3>${escapeHtml(n.title)}</h3>
+            <div class="muted">${n.date||''}</div>
+            <p>${escapeHtml(n.excerpt||'')}</p>
+          </div>
+        `;
+        wrap.appendChild(el);
+      });
+    }
+    render();
+  })();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Encomendas - GM Attelier</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  body{font-family:Inter,Arial,Helvetica,sans-serif;background:#f7f7f8;color:#111;margin:0;padding:20px}
+  .card{max-width:980px;margin:18px auto;background:#fff;padding:18px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.06)}
+  h1{margin:0 0 14px}
+  label{display:block;margin-top:10px;font-weight:600}
+  select,input[type=number]{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e6e6}
+  .row{display:flex;gap:12px;align-items:center}
+  .col{flex:1}
+  .btn{padding:10px 14px;border-radius:8px;border:none;background:#111;color:#fff;cursor:pointer}
+  .btn-ghost{background:transparent;border:1px solid #ddd;color:#111}
+  .order-list{margin-top:16px}
+  .order-item{display:flex;gap:12px;align-items:center;padding:10px;border-bottom:1px solid #f0f0f0}
+  .thumb{width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #eee}
+  .muted{color:#666;font-size:14px}
+  .actions{display:flex;gap:8px}
+  .remove{background:#e11d48;color:#fff;border-radius:6px;padding:6px 8px;border:none}
+  .save{background:#0b8457;color:#fff;border-radius:8px;padding:10px 14px;border:none}
+  .notice{font-size:13px;color:#666;margin-top:8px}
+  @media (max-width:640px){.row{flex-direction:column}}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Encomendas</h1>
+    <p class="muted">Adicione camisas previamente cadastradas ao pedido.</p>
+
+    <div id="product-area">
+      <label for="product-select">Escolha a camisa</label>
+      <div class="row">
+        <div class="col">
+          <select id="product-select">
+            <option value="">Carregando produtos...</option>
+          </select>
+        </div>
+        <div style="width:110px">
+          <label for="qty" style="display:none">Qtd</label>
+          <input id="qty" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <button id="add-btn" class="btn">Adicionar ao pedido</button>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <button id="open-store" class="btn-ghost" style="margin-top:8px">Abrir loja (selecionar na página)</button>
+      </div>
+      <div id="store-frame-wrapper" style="display:none;margin-top:12px">
+        <iframe id="store-frame" src="camisa.html" style="width:100%;height:420px;border:1px solid #ddd;border-radius:8px"></iframe>
+      </div>
+      <!-- customer info fields -->
+      <div style="margin-top:12px;border-top:1px dashed #eee;padding-top:12px">
+        <h3 style="margin:0 0 8px">Dados do cliente</h3>
+        <label for="customer-name">Nome do cliente</label>
+        <input id="customer-name" type="text" placeholder="Nome completo">
+
+        <label for="customer-phone">Telefone (WhatsApp)</label>
+        <input id="customer-phone" type="text" placeholder="(99) 9 9999-9999">
+
+        <label for="delivery-address">Endereço de entrega</label>
+        <textarea id="delivery-address" rows="2" placeholder="Rua, número, complemento"></textarea>
+
+        <label for="payment-method">Forma de pagamento</label>
+        <select id="payment-method">
+          <option value="PIX">PIX</option>
+          <option value="Cartão">Cartão</option>
+          <option value="Dinheiro">Dinheiro</option>
+        </select>
+      </div>
+      <p class="notice">Se nenhum produto aparecer, adicione camisas na área do gestor primeiro (admin).</p>
+    </div>
+
+    <div class="order-list" id="order-list">
+      <h3>Itens do pedido</h3>
+      <div id="items"></div>
+      <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+        <button id="save-order" class="save">Salvar Pedido</button>
+        <button id="clear-order" class="btn-ghost">Limpar itens</button>
+        <div style="margin-left:auto" class="muted">Total: <span id="order-total">R$ 0,00</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    const PROD_KEY = 'gm_products_v1';
+    const ORD_KEY = 'gm_orders_v1';
+
+    const select = document.getElementById('product-select');
+    const qtyInput = document.getElementById('qty');
+    const addBtn = document.getElementById('add-btn');
+    const itemsEl = document.getElementById('items');
+    const saveBtn = document.getElementById('save-order');
+    const clearBtn = document.getElementById('clear-order');
+    const totalEl = document.getElementById('order-total');
+
+    function getProducts(){
+      try{ return JSON.parse(localStorage.getItem(PROD_KEY) || '[]'); }
+      catch(e){ return []; }
+    }
+
+    function loadProductsIntoSelect(){
+      const prods = getProducts();
+      select.innerHTML = '';
+      if(!prods || prods.length === 0){
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Nenhum produto encontrado';
+        select.appendChild(opt);
+        return;
+      }
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = '-- selecione --';
+      select.appendChild(placeholder);
+
+      prods.forEach((p, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = `${p.name} — R$ ${Number(p.price).toFixed(2)}`;
+        select.appendChild(opt);
+      });
+    }
+
+    let orderItems = [];
+
+    function renderItems(){
+      itemsEl.innerHTML = '';
+      if(orderItems.length === 0){
+        itemsEl.innerHTML = '<p class="muted">Nenhum item adicionado.</p>';
+        totalEl.textContent = 'R$ 0,00';
+        return;
+      }
+
+      let total = 0;
+      orderItems.forEach((it, i) => {
+        const row = document.createElement('div');
+        row.className = 'order-item';
+        row.innerHTML = `
+          <img src="${it.image || 'IMG/Indisponivel.png'}" class="thumb" alt="${it.name}">
+          <div style="flex:1">
+            <div style="font-weight:700">${it.name}</div>
+            <div class="muted">R$ ${Number(it.price).toFixed(2)} x ${it.qty}</div>
+          </div>
+          <div style="width:120px;text-align:right">
+            <div style="font-weight:700">R$ ${(it.price * it.qty).toFixed(2)}</div>
+            <div class="actions">
+              <button data-i="${i}" class="remove">Remover</button>
+            </div>
+          </div>
+        `;
+        itemsEl.appendChild(row);
+        total += (Number(it.price) || 0) * Number(it.qty || 1);
+      });
+
+      totalEl.textContent = 'R$ ' + total.toFixed(2);
+
+      // attach remove handlers
+      itemsEl.querySelectorAll('.remove').forEach(b => {
+        b.addEventListener('click', function(){
+          const idx = Number(this.dataset.i);
+          if(!confirm('Remover este item do pedido?')) return;
+          orderItems.splice(idx, 1);
+          renderItems();
+        });
+      });
+    }
+
+    addBtn.addEventListener('click', function(){
+      const sel = select.value;
+      const qty = Math.max(1, Number(qtyInput.value) || 1);
+      if(!sel){ alert('Selecione um produto'); return; }
+      const prods = getProducts();
+      const p = prods[Number(sel)];
+      if(!p){ alert('Produto inválido'); return; }
+
+      const key = p.id || p.name;
+      const existing = orderItems.find(it => it.id === key);
+      // ensure image is attached (fallback to product lookup)
+      const img = p.image || (p.image === '' ? '' : p.image) || (function(){ try{ const found = getProducts().find(x=>x.id===p.id||x.name===p.name); return found ? (found.image||'') : ''; }catch(e){return '';} })();
+      if(existing){ existing.qty += qty; }
+      else { orderItems.push({ id: key, name: p.name, price: Number(p.price) || 0, qty: qty, image: img }); }
+
+      renderItems();
+    });
+
+    clearBtn.addEventListener('click', function(){
+      if(!confirm('Limpar todos os itens do pedido?')) return; orderItems = []; renderItems();
+    });
+
+    saveBtn.addEventListener('click', function(){
+      if(orderItems.length === 0){ alert('Adicione pelo menos um item ao pedido'); return; }
+      // collect customer info
+      const customerName = (document.getElementById('customer-name').value || '').trim();
+      const customerPhone = (document.getElementById('customer-phone').value || '').trim();
+      const deliveryAddress = (document.getElementById('delivery-address').value || '').trim();
+      const paymentMethod = (document.getElementById('payment-method').value || '').trim();
+
+      const orders = JSON.parse(localStorage.getItem(ORD_KEY) || '[]');
+      const order = {
+        id: 'ord_' + Date.now(),
+        created: new Date().toISOString(),
+        date: new Date().toLocaleString(),
+        customerName: customerName,
+        customerPhone: customerPhone,
+        deliveryAddress: deliveryAddress,
+        paymentMethod: paymentMethod,
+        items: orderItems.slice(),
+        total: orderItems.reduce((s,i)=>s + i.price*i.qty,0)
+      };
+      orders.push(order);
+      localStorage.setItem(ORD_KEY, JSON.stringify(orders));
+      alert('Pedido salvo com sucesso!');
+      orderItems = []; renderItems();
+      // clear customer fields
+      document.getElementById('customer-name').value = '';
+      document.getElementById('customer-phone').value = '';
+      document.getElementById('delivery-address').value = '';
+      document.getElementById('payment-method').value = 'PIX';
+    });
+
+    // inicializa
+    loadProductsIntoSelect();
+    renderItems();
+
+    // Abre/fecha a loja em iframe para seleção visual (comunicação por postMessage)
+    const openStoreBtn = document.getElementById('open-store');
+    const storeWrapper = document.getElementById('store-frame-wrapper');
+    const storeFrame = document.getElementById('store-frame');
+
+    openStoreBtn.addEventListener('click', function(){
+      const visible = storeWrapper.style.display !== 'none';
+      storeWrapper.style.display = visible ? 'none' : 'block';
+      if(!visible){
+        // reload frame to get latest products
+        storeFrame.src = storeFrame.src;
+      }
+    });
+
+    // Recebe mensagens da loja (camisa.html) quando o usuário clicar em Comprar
+    window.addEventListener('message', function(e){
+      try{
+        const msg = e.data || {};
+        if(msg && msg.type === 'add-product'){
+          // aceitar product object ou index
+          let prod = msg.product;
+          if(!prod && typeof msg.index === 'number'){
+            const prods = getProducts();
+            prod = prods[msg.index];
+          }
+          if(!prod){ return; }
+          const qty = Number(msg.qty) || 1;
+          const key = prod.id || prod.name;
+          // ensure image — if message product lacks image, lookup by id/name in stored products
+          let img = prod.image || '';
+          if(!img){ try{ const found = getProducts().find(x=>x.id===prod.id||x.name===prod.name); if(found) img = found.image || ''; }catch(e){} }
+          const existing = orderItems.find(it => it.id === key);
+          if(existing){ existing.qty += qty; }
+          else { orderItems.push({ id: key, name: prod.name, price: Number(prod.price)||0, qty: qty, image: img }); }
+          renderItems();
+          // feedback visual temporário
+          showTempNotice('Produto adicionado ao pedido');
+          // opcional: fechar iframe após seleção
+          // storeWrapper.style.display = 'none';
+        }
+      }catch(err){ console.error('msg from store parse error', err); }
+    }, false);
+
+    // small temporary notice function
+    function showTempNotice(text){
+      let n = document.getElementById('en-note');
+      if(!n){
+        n = document.createElement('div');
+        n.id = 'en-note';
+        n.style.position = 'fixed';
+        n.style.right = '18px';
+        n.style.top = '18px';
+        n.style.background = '#0b8457';
+        n.style.color = '#fff';
+        n.style.padding = '10px 14px';
+        n.style.borderRadius = '8px';
+        n.style.boxShadow = '0 8px 20px rgba(0,0,0,0.12)';
+        n.style.zIndex = 9999;
+        document.body.appendChild(n);
+      }
+      n.textContent = text;
+      n.style.opacity = '1';
+      setTimeout(()=>{ n.style.transition = 'opacity 400ms'; n.style.opacity = '0'; }, 1400);
+    }
+
+  })();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Área do Gestor — GM Attelier</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root{
+            --bg:#0b0b0b; --card:#111; --muted:#bfbfbf; --accent:#fff;
+            --danger:#e44; --success:#2cb54a;
+        }
+        body{font-family:Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#050505,#111);color:var(--accent);margin:0;padding:20px;}
+        .container{max-width:1100px;margin:0 auto;}
+        h1{margin:0 0 18px 0;font-size:22px}
+        .grid{display:grid;grid-template-columns:1fr 420px;gap:18px;align-items:start}
+        .card{background:var(--card);padding:14px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.6);}    
+        label{display:block;margin-top:8px;color:var(--muted);font-size:13px}
+        input[type=text],input[type=number],select,textarea{width:100%;padding:8px;margin-top:6px;border-radius:6px;border:1px solid #222;background:#050505;color:var(--accent)}
+        .btn{display:inline-block;padding:8px 12px;border-radius:6px;background:#222;border:1px solid #333;color:var(--accent);cursor:pointer;margin-top:10px}
+        .btn.white{background:#000;color:#fff;border-color:#444}
+        .btn.danger{background:var(--danger);border-color:#c33}
+        .small{font-size:13px;color:var(--muted)}
+        .products-list, .orders-list{margin-top:10px;max-height:420px;overflow:auto;padding:6px;gap:6px;display:flex;flex-direction:column}
+        .item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02)}
+        .item img{width:64px;height:64px;object-fit:cover;border-radius:6px}
+        .item .meta{flex:1}
+        .item .meta b{display:block}
+        .actions{display:flex;gap:8px}
+        .tag{display:inline-block;padding:4px 8px;border-radius:6px;background:#0b0b0b;color:var(--muted);font-size:12px;border:1px solid #222}
+        .order-card{border-radius:8px;padding:10px;background:linear-gradient(180deg,#0f0f0f,#090909);border:1px solid rgba(255,255,255,0.03)}
+        .order-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+        .order-items{margin-top:8px;border-top:1px dashed rgba(255,255,255,0.03);padding-top:8px}
+        .order-actions{display:flex;gap:8px;margin-top:8px}
+        .processed{opacity:.6;text-decoration:line-through}
+        .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+        .note{color:var(--muted);font-size:13px;margin-top:6px}
+        pre{white-space:pre-wrap;word-break:break-word;background:#000;padding:10px;border-radius:6px;border:1px solid #222}
+        .hidden{display:none}
+        @media (max-width:900px){
+            .grid{grid-template-columns:1fr;}
+            .products-list, .orders-list{max-height:360px}
+            .item img{width:56px;height:56px}
+            .container{padding:12px}
+        }
+        @media (max-width:480px){
+            body{padding:12px}
+            .item img{width:48px;height:48px}
+            input[type=text],input[type=number],select,textarea{font-size:14px;padding:10px}
+            .card{padding:12px}
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Área do Gestor — GM Attelier</h1>
+        <!-- login card -->
+        <div id="login" class="card" style="margin-top:12px;max-width:640px">
+            <h2 style="margin:0 0 6px 0">Login do Gestor</h2>
+            <div class="small">Protegido por senha (cliente). Digite a senha para acessar o painel.</div>
+            <label for="admin-pass">Senha do gestor</label>
+            <input id="admin-pass" type="password" placeholder="Digite a senha">
+            <div style="margin-top:10px">
+                <button id="login-btn" class="btn white">Entrar</button>
+            </div>
+        </div>
+        <div id="manager-ui" class="grid hidden">
+            <!-- left column: produtos + pedidos -->
+            <div>
+                <div class="card">
+                    <h2 style="margin:0 0 6px 0">Gerir Produtos</h2>
+                    <div class="small">Adicione/Remova produtos (salva em localStorage `gm_products_v1`).</div>
+
+                    <label>Nome</label><input id="p-name" type="text" placeholder="Nome da camisa">
+                    <label>Descrição</label><textarea id="p-desc" rows="2" placeholder="Descrição"></textarea>
+                    <label>Preço (R$)</label><input id="p-price" type="number" step="0.01" value="0.00">
+                    <label>Categoria</label><input id="p-cat" type="text" placeholder="Categoria">
+                    <label>Imagem (arquivo)</label><input id="p-img" type="file" accept="image/*">
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <button id="add-product" class="btn white"><i class="fa fa-plus"></i> Adicionar produto</button>
+                        <button id="clear-products" class="btn" title="Remover todos os produtos">Limpar produtos</button>
+                        <button id="import-products" class="btn" title="Importar produtos estáticos de camisa.html">Importar da loja</button>
+                    </div>
+
+                    <div class="products-list" id="products-list" style="margin-top:12px"></div>
+                </div>
+
+                <div class="card" style="margin-top:14px">
+                    <h2 style="margin:0 0 6px 0">Encomendas (Pedidos)</h2>
+                    <div class="toolbar">
+                        <button id="refresh-orders" class="btn">Atualizar</button>
+                        <button id="clear-processed" class="btn" title="Remover pedidos já processados">Remover processados</button>
+                        <button id="export-all" class="btn">Exportar tudo (JSON)</button>
+                        <div class="note">Os pedidos são armazenados no localStorage `gm_orders_v1` (cliente).</div>
+                    </div>
+
+                    <div id="orders-list" class="orders-list"></div>
+                </div>
+                
+                <div class="card" style="margin-top:14px">
+                    <h2 style="margin:0 0 6px 0">Novidades (cliente)</h2>
+                    <div class="small">Adicione fotos e novidades que aparecem para o cliente (localStorage `gm_news_v1`).</div>
+                    <label style="margin-top:10px">Título</label>
+                    <input id="n-title-admin" type="text" placeholder="Título da novidade">
+                    <label style="margin-top:8px">Data</label>
+                    <input id="n-date-admin" type="date">
+                    <label style="margin-top:8px">Resumo</label>
+                    <textarea id="n-excerpt-admin" rows="2" style="width:100%;padding:8px;border-radius:6px;background:#050505;color:var(--accent);border:1px solid #222"></textarea>
+                    <label style="margin-top:8px">Imagem (opcional)</label>
+                    <input id="n-img-admin" type="file" accept="image/*">
+                    <div style="display:flex;gap:8px;margin-top:8px">
+                        <button id="add-news-admin" class="btn white">Adicionar novidade</button>
+                        <button id="clear-news-admin" class="btn">Limpar novidades</button>
+                        <a href="novidades.html" target="_blank" class="btn" style="margin-left:auto">Ver como cliente</a>
+                    </div>
+                    <div id="news-list-admin" class="products-list" style="margin-top:12px"></div>
+                </div>
+            </div>
+
+            <!-- right column: detalhes / debug -->
+            <div>
+                <div class="card">
+                    <h3 style="margin-top:0">Detalhes rápidos</h3>
+                    <div class="small">Exportar/exportar por pedido ou marcar como processado para remover da fila.</div>
+                    <hr style="border-color:rgba(255,255,255,0.03)">
+                    <div style="display:flex;gap:8px;flex-direction:column">
+                        <button id="download-json" class="btn">Baixar JSON de pedidos</button>
+                        <button id="import-json" class="btn">Importar pedidos (colar JSON)</button>
+                    </div>
+                    <div style="margin-top:10px">
+                        <div class="small">Console de depuração</div>
+                        <pre id="dbg" style="height:260px;overflow:auto"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+(function(){
+    // --- simple client-side auth ---
+    const ADMIN_PASSWORD = '070301'; // mantenha a sua senha aqui
+    const loginEl = document.getElementById('login');
+    const managerEl = document.getElementById('manager-ui');
+    const loginBtn = document.getElementById('login-btn');
+    const passInput = document.getElementById('admin-pass');
+    loginBtn.addEventListener('click', function(){
+        const v = (passInput.value||'').trim();
+        if(v === ADMIN_PASSWORD){
+            loginEl.classList.add('hidden');
+            managerEl.classList.remove('hidden');
+            // render content now that user is authenticated
+            try{ renderProducts(); renderOrders(); }catch(e){}
+            dbg('Login bem-sucedido');
+        } else {
+            alert('Senha inválida');
+        }
+    });
+    passInput.addEventListener('keydown', (ev)=>{ if(ev.key === 'Enter') loginBtn.click(); });
+
+    const PRODUCTS_KEY = 'gm_products_v1';
+    const ORDERS_KEY = 'gm_orders_v1';
+
+    // --- utilities ---
+    function readJSON(key, fallback){ try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch(e){ return fallback; } }
+    function writeJSON(key, value){ localStorage.setItem(key, JSON.stringify(value)); }
+    function uid(prefix='id'){ return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8); }
+    function dbg(msg){ const el = document.getElementById('dbg'); el.textContent = msg + "\n" + el.textContent; }
+
+    // --- Products management (simple) ---
+    function getProducts(){ return readJSON(PRODUCTS_KEY, []); }
+    function saveProducts(list){ writeJSON(PRODUCTS_KEY, list); }
+    function addProduct(p){ const list = getProducts(); list.unshift(p); saveProducts(list); renderProducts(); dbg('Produto adicionado: ' + p.name); }
+    function deleteProduct(id){ let list = getProducts(); list = list.filter(x=>x.id !== id); saveProducts(list); renderProducts(); dbg('Produto removido: ' + id); }
+
+    // --- Orders management ---
+    function getOrders(){ return readJSON(ORDERS_KEY, []); }
+    function saveOrders(list){ writeJSON(ORDERS_KEY, list); }
+    function renderOrders(){
+        const wrap = document.getElementById('orders-list');
+        wrap.innerHTML = '';
+        const orders = getOrders().slice().reverse(); // show newest first
+        if(!orders.length){ wrap.innerHTML = '<div class="small">Nenhuma encomenda encontrada.</div>'; return; }
+        orders.forEach(order => {
+            const card = document.createElement('div');
+            card.className = 'order-card';
+            if(order.processed) card.classList.add('processed');
+
+            const header = document.createElement('div');
+            header.className = 'order-header';
+            const left = document.createElement('div');
+            left.innerHTML = `<div><b>Pedido: ${order.id}</b></div><div class="small">${order.date||''} - ${order.customerName?('Cliente: '+order.customerName):''}</div>`;
+            const right = document.createElement('div');
+                        right.innerHTML = `<span class="tag">${order.items ? order.items.length : 0} itens</span>`;
+            header.appendChild(left); header.appendChild(right);
+
+            const body = document.createElement('div');
+            body.className = 'order-items';
+                        // show customer/address/payment summary if present
+                        if(order.customerName || order.deliveryAddress || order.paymentMethod || order.customerPhone){
+                                const info = document.createElement('div');
+                                info.style.marginTop = '8px';
+                                info.innerHTML = `
+                                    <div class="small">${order.customerName?('Cliente: '+escapeHtml(order.customerName)) : ''}</div>
+                                    <div class="small">${order.customerPhone?('WhatsApp: '+escapeHtml(order.customerPhone)) : ''}</div>
+                                    <div class="small">${order.deliveryAddress?('Endereço: '+escapeHtml(order.deliveryAddress)) : ''}</div>
+                                    <div class="small">${order.paymentMethod?('Pagamento: '+escapeHtml(order.paymentMethod)) : ''}</div>
+                                `;
+                                header.appendChild(info);
+                        }
+            if(order.items && order.items.length){
+                order.items.forEach(it=>{
+                    const itEl = document.createElement('div');
+                    itEl.className = 'item';
+                    itEl.style.display='flex';
+                    itEl.innerHTML = `
+                        <img src="${it.image||''}" alt="${escapeHtml(it.name)}" />
+                        <div class="meta">
+                            <b>${escapeHtml(it.name)}</b>
+                            <div class="small">Qtd: ${it.qty} • R$ ${Number(it.price).toFixed(2)}</div>
+                        </div>
+                        <div style="min-width:90px;text-align:right"><b>R$ ${(it.qty*(Number(it.price)||0)).toFixed(2)}</b></div>
+                    `;
+                    body.appendChild(itEl);
+                });
+            } else {
+                body.innerHTML = '<div class="small">Sem itens</div>';
+            }
+
+            const footer = document.createElement('div');
+            footer.className = 'order-actions';
+            const total = (order.items||[]).reduce((s,i)=> s + ((Number(i.price)||0) * (Number(i.qty)||1)), 0);
+            footer.innerHTML = `
+                <div class="small">Total: <b>R$ ${total.toFixed(2)}</b></div>
+            `;
+
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            // processed toggle
+            const procBtn = document.createElement('button');
+            procBtn.className = 'btn';
+            procBtn.textContent = order.processed ? 'Desmarcar' : 'Marcar como processado';
+            procBtn.onclick = ()=>{ toggleProcessed(order.id); };
+            // export
+            const expBtn = document.createElement('button');
+            expBtn.className = 'btn white';
+            expBtn.textContent = 'Exportar';
+            expBtn.onclick = ()=>{ exportOrder(order.id); };
+            // edit info
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn';
+            editBtn.textContent = 'Editar info';
+            editBtn.onclick = ()=>{ editOrderInfo(order.id); };
+            // delete
+            const delBtn = document.createElement('button');
+            delBtn.className = 'btn danger';
+            delBtn.innerHTML = '<i class="fa fa-trash"></i> Excluir';
+            delBtn.onclick = ()=>{ if(confirm('Excluir este pedido?')) deleteOrder(order.id); };
+
+            actions.appendChild(procBtn); actions.appendChild(editBtn); actions.appendChild(expBtn); actions.appendChild(delBtn);
+            footer.appendChild(actions);
+
+            card.appendChild(header);
+            card.appendChild(body);
+            card.appendChild(footer);
+            wrap.appendChild(card);
+        });
+    }
+
+    function toggleProcessed(orderId){
+        const list = getOrders().map(o => {
+            if(o.id === orderId) o.processed = !o.processed;
+            return o;
+        });
+        saveOrders(list);
+        renderOrders();
+        dbg('Pedido ' + orderId + ' processado=' + (list.find(o=>o.id===orderId)||{}).processed);
+    }
+
+    function deleteOrder(orderId){
+        const list = getOrders().filter(o=>o.id !== orderId);
+        saveOrders(list);
+        renderOrders();
+        dbg('Pedido removido: ' + orderId);
+    }
+
+    function exportOrder(orderId){
+        const order = getOrders().find(o=>o.id===orderId);
+        if(!order){ alert('Pedido não encontrado'); return; }
+        const data = JSON.stringify(order, null, 2);
+        downloadText(data, `pedido-${orderId}.json`);
+    }
+
+    // edit customer / address / payment info for an order
+    function editOrderInfo(orderId){
+        const orders = getOrders();
+        const idx = orders.findIndex(o=>o.id===orderId);
+        if(idx === -1) { alert('Pedido não encontrado'); return; }
+        const o = orders[idx];
+        const name = prompt('Nome do cliente:', o.customerName || '');
+        if(name === null) return; // cancel
+        const phone = prompt('Telefone/WhatsApp do cliente:', o.customerPhone || '');
+        if(phone === null) return;
+        const addr = prompt('Endereço de entrega (rua, nº, complemento):', o.deliveryAddress || '');
+        if(addr === null) return;
+        const pay = prompt('Forma de pagamento (PIX / Cartão / Dinheiro):', o.paymentMethod || 'PIX');
+        if(pay === null) return;
+        o.customerName = name.trim();
+        o.customerPhone = phone.trim();
+        o.deliveryAddress = addr.trim();
+        o.paymentMethod = pay.trim();
+        orders[idx] = o;
+        saveOrders(orders);
+        renderOrders();
+        dbg('Info do pedido ' + orderId + ' atualizada');
+    }
+
+    function downloadText(text, filename){
+        const blob = new Blob([text], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    // bulk actions
+    function clearProcessed(){
+        if(!confirm('Remover todos os pedidos marcados como processados?')) return;
+        const list = getOrders().filter(o=> !o.processed);
+        saveOrders(list);
+        renderOrders();
+        dbg('Processados removidos');
+    }
+
+    function exportAll(){
+        const all = getOrders();
+        downloadText(JSON.stringify(all, null, 2), 'encomendas-todas.json');
+    }
+
+    // --- render products list (simple) ---
+    function renderProducts(){
+        const list = getProducts();
+        const wrap = document.getElementById('products-list');
+        wrap.innerHTML = '';
+        if(!list.length){ wrap.innerHTML = '<div class="small">Nenhum produto cadastrado.</div>'; return; }
+        list.forEach(p=>{
+            const el = document.createElement('div'); el.className='item';
+            el.innerHTML = `
+                <img src="${p.image||''}" alt="${escapeHtml(p.name)}">
+                <div class="meta">
+                    <b>${escapeHtml(p.name)}</b>
+                    <div class="small">${escapeHtml(p.description||'')}</div>
+                    <div class="small">R$ ${Number(p.price).toFixed(2)} • ${escapeHtml(p.category||'')}</div>
+                </div>
+                <div class="actions">
+                    <button class="btn" data-id="${p.id}" title="Editar">Editar</button>
+                    <button class="btn danger" data-del="${p.id}" title="Excluir">Excluir</button>
+                </div>
+            `;
+            wrap.appendChild(el);
+            el.querySelector('[data-del]')?.addEventListener('click', ()=> {
+                if(confirm('Deseja excluir este produto?')) deleteProduct(p.id);
+            });
+            el.querySelector('[data-id]')?.addEventListener('click', ()=>{ editProductUI(p.id); });
+        });
+    }
+
+    // --- Edit product inline UI ---
+    async function editProductUI(id){
+        const products = getProducts();
+        const idx = products.findIndex(x=>x.id===id);
+        if(idx === -1) { alert('Produto não encontrado'); return; }
+        const p = products[idx];
+        // create an inline editor modal
+        const modal = document.createElement('div');
+        modal.style.position = 'fixed'; modal.style.left='0'; modal.style.top='0'; modal.style.right='0'; modal.style.bottom='0';
+        modal.style.background='rgba(0,0,0,0.6)'; modal.style.display='flex'; modal.style.alignItems='center'; modal.style.justifyContent='center'; zIndex=9999;
+        const box = document.createElement('div'); box.className='card'; box.style.maxWidth='520px'; box.style.width='100%';
+        box.innerHTML = `
+            <h3 style="margin-top:0">Editar produto</h3>
+            <label>Nome</label><input id="edit-name" type="text" value="${escapeHtml(p.name)}">
+            <label>Descrição</label><textarea id="edit-desc" rows="2">${escapeHtml(p.description||'')}</textarea>
+            <label>Preço (R$)</label><input id="edit-price" type="number" step="0.01" value="${Number(p.price).toFixed(2)}">
+            <label>Categoria</label><input id="edit-cat" type="text" value="${escapeHtml(p.category||'')}">
+            <label>Imagem (substituir)</label><input id="edit-img" type="file" accept="image/*">
+            <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
+                <button id="save-edit" class="btn white">Salvar</button>
+                <button id="cancel-edit" class="btn">Cancelar</button>
+            </div>
+        `;
+        modal.appendChild(box);
+        document.body.appendChild(modal);
+
+        document.getElementById('cancel-edit').addEventListener('click', ()=>{ modal.remove(); });
+        document.getElementById('save-edit').addEventListener('click', async ()=>{
+            const name = document.getElementById('edit-name').value.trim();
+            if(!name){ alert('Informe o nome'); return; }
+            const desc = document.getElementById('edit-desc').value.trim();
+            const price = Number(document.getElementById('edit-price').value || 0).toFixed(2);
+            const cat = document.getElementById('edit-cat').value.trim();
+            const file = document.getElementById('edit-img').files[0];
+            let dataUrl = p.image || '';
+            if(file){ dataUrl = await readFileAsDataURL(file); }
+            products[idx] = Object.assign({}, p, { name, description: desc, price, category: cat, image: dataUrl });
+            saveProducts(products);
+            renderProducts();
+            dbg('Produto editado: ' + name);
+            modal.remove();
+        });
+    }
+
+    // --- small helpers ---
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>\"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;' })[c]); }
+
+    // --- wire events ---
+    document.getElementById('add-product').addEventListener('click', async ()=>{
+        const name = document.getElementById('p-name').value.trim();
+        if(!name){ alert('Informe o nome'); return; }
+        const desc = document.getElementById('p-desc').value.trim();
+        const price = Number(document.getElementById('p-price').value || 0).toFixed(2);
+        const category = document.getElementById('p-cat').value.trim();
+        const file = document.getElementById('p-img').files[0];
+        let dataUrl = '';
+        if(file){
+            dataUrl = await readFileAsDataURL(file);
+        }
+        const p = { id: uid('p'), name, description: desc, price, category, image: dataUrl };
+        addProduct(p);
+        // clear fields
+        document.getElementById('p-name').value=''; document.getElementById('p-desc').value=''; document.getElementById('p-price').value='0.00'; document.getElementById('p-img').value='';
+    });
+
+    document.getElementById('clear-products').addEventListener('click', ()=>{
+        if(!confirm('Remover todos os produtos?')) return;
+        saveProducts([]);
+        renderProducts();
+        dbg('Todos produtos removidos');
+    });
+
+    // Import products by fetching camisa.html and parsing product cards (useful to convert static markup)
+    async function importProductsFromCamisa(){
+        if(!confirm('Importar produtos da página loja (camisa.html)? Isso substituirá o catálogo atual.')) return;
+        try{
+            const res = await fetch('camisa.html');
+            if(!res.ok) throw new Error('Não foi possível carregar camisa.html: ' + res.statusText);
+            const text = await res.text();
+            const dp = new DOMParser();
+            const doc = dp.parseFromString(text, 'text/html');
+            const sections = Array.from(doc.querySelectorAll('.store-product-category'));
+            const products = [];
+            sections.forEach(sec=>{
+                const cat = (sec.querySelector('h2') && sec.querySelector('h2').textContent) || 'Loja';
+                const cards = Array.from(sec.querySelectorAll('.store-product-card'));
+                cards.forEach(card=>{
+                    const id = card.dataset.productId || card.getAttribute('data-product-id') || ('p-'+Date.now()+Math.random().toString(36).slice(2,6));
+                    const price = parseFloat(card.dataset.productPrice || card.getAttribute('data-product-price') || 0) || 0;
+                    const imgEl = card.querySelector('img');
+                    const img = imgEl ? imgEl.getAttribute('src') : '';
+                    const nameEl = card.querySelector('.store-product-name');
+                    const descEl = card.querySelector('.store-product-description');
+                    const name = nameEl ? nameEl.textContent.trim() : ('Produto ' + id);
+                    const desc = descEl ? descEl.textContent.trim() : '';
+                    products.push({ id, name, description: desc, price: price.toFixed(2), category: cat.trim(), image: img });
+                });
+            });
+            if(!products.length) { alert('Nenhum produto encontrado em camisa.html'); return; }
+            saveProducts(products);
+            renderProducts();
+            dbg('Produtos importados: ' + products.length);
+            alert('Importados ' + products.length + ' produtos da loja.');
+        }catch(err){ console.error(err); alert('Erro ao importar: ' + err.message); dbg('Import error: ' + err.message); }
+    }
+    document.getElementById('import-products').addEventListener('click', importProductsFromCamisa);
+
+    document.getElementById('refresh-orders').addEventListener('click', renderOrders);
+    document.getElementById('clear-processed').addEventListener('click', clearProcessed);
+    document.getElementById('export-all').addEventListener('click', exportAll);
+
+    document.getElementById('download-json').addEventListener('click', ()=>{ exportAll(); });
+    document.getElementById('import-json').addEventListener('click', ()=>{
+        const raw = prompt('Cole aqui o JSON de pedidos (array ou único pedido):');
+        if(!raw) return;
+        try{
+            const parsed = JSON.parse(raw);
+            let list = getOrders();
+            if(Array.isArray(parsed)) list = parsed.concat(list);
+            else list.unshift(parsed);
+            saveOrders(list);
+            renderOrders();
+            dbg('Pedidos importados');
+        }catch(e){ alert('JSON inválido: ' + e.message); }
+    });
+
+    // --- file reader helper ---
+    function readFileAsDataURL(file){
+        return new Promise((resolve,reject)=>{
+            const fr = new FileReader();
+            fr.onload = ()=> resolve(fr.result);
+            fr.onerror = reject;
+            fr.readAsDataURL(file);
+        });
+    }
+
+        // --- News (Novidades) management ---
+        const NEWS_KEY = 'gm_news_v1';
+        function getNews(){ return readJSON(NEWS_KEY, []); }
+        function saveNews(list){ writeJSON(NEWS_KEY, list); }
+
+        async function addNewsAdmin(){
+            const title = (document.getElementById('n-title-admin').value || '').trim();
+            const excerpt = (document.getElementById('n-excerpt-admin').value || '').trim();
+            const date = (document.getElementById('n-date-admin').value || '').trim();
+            const file = document.getElementById('n-img-admin').files[0];
+            if(!title){ alert('Título obrigatório'); return; }
+            let img = '';
+            if(file){ img = await readFileAsDataURL(file); }
+            const arr = getNews();
+            arr.push({ id: uid('news'), title, excerpt, date, image: img });
+            saveNews(arr);
+            document.getElementById('n-title-admin').value=''; document.getElementById('n-excerpt-admin').value=''; document.getElementById('n-date-admin').value=''; document.getElementById('n-img-admin').value='';
+            renderNewsAdmin();
+            dbg('Novidade adicionada: ' + title);
+        }
+
+        function deleteNewsAdmin(id){ if(!confirm('Excluir esta novidade?')) return; const arr = getNews().filter(x=>x.id !== id); saveNews(arr); renderNewsAdmin(); dbg('Novidade removida: '+id); }
+
+        function editNewsAdmin(id){ const arr = getNews(); const i = arr.findIndex(x=>x.id===id); if(i===-1) return; const it = arr[i]; const title = prompt('Título:', it.title); if(title===null) return; const excerpt = prompt('Resumo:', it.excerpt||''); if(excerpt===null) return; const date = prompt('Data (YYYY-MM-DD):', it.date||''); if(date===null) return; it.title = title.trim(); it.excerpt = excerpt.trim(); it.date = date.trim(); arr[i]=it; saveNews(arr); renderNewsAdmin(); dbg('Novidade editada: '+id); }
+
+        function renderNewsAdmin(){ const wrap = document.getElementById('news-list-admin'); wrap.innerHTML=''; const arr = getNews().slice().reverse(); if(!arr.length){ wrap.innerHTML = '<div class="small">Nenhuma novidade cadastrada.</div>'; return; } arr.forEach(n=>{ const el = document.createElement('div'); el.className='item'; el.innerHTML = `
+                <img src="${n.image||''}" alt="${escapeHtml(n.title)}">
+                <div class="meta">
+                    <b>${escapeHtml(n.title)}</b>
+                    <div class="small">${n.date||''}</div>
+                    <div class="small">${escapeHtml(n.excerpt||'')}</div>
+                </div>
+                <div class="actions">
+                    <button class="btn" data-id="${n.id}" data-action="edit">Editar</button>
+                    <button class="btn danger" data-id="${n.id}" data-action="del">Excluir</button>
+                </div>
+            `; wrap.appendChild(el); });
+            wrap.querySelectorAll('[data-action]').forEach(b=>{ b.addEventListener('click', function(){ const id=this.dataset.id; const act=this.dataset.action; if(act==='del') deleteNewsAdmin(id); else if(act==='edit') editNewsAdmin(id); }); });
+        }
+
+        // wire news UI
+        document.getElementById('add-news-admin').addEventListener('click', addNewsAdmin);
+        document.getElementById('clear-news-admin').addEventListener('click', ()=>{ if(!confirm('Remover todas as novidades?')) return; saveNews([]); renderNewsAdmin(); dbg('Novidades limpas'); });
+
+    // --- initialization: seed UI with existing data ---
+    function init(){
+        renderProducts();
+        renderOrders();
+        renderNewsAdmin();
+        dbg('Admin inicializado — produtos: ' + getProducts().length + ', pedidos: ' + getOrders().length);
+    }
+
+    // --- expose small debug to window for manual ops ---
+    window.adminApi = {
+        getOrders, saveOrders, getProducts, saveProducts
+    };
+
+    init();
+})();
+</script>
+</body>
+</html>
